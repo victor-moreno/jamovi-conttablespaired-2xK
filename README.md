@@ -54,8 +54,8 @@ downloaded `.jmo`.
 ```
 bash tools/install.sh desktop   # builds conttablespaired2xK/conttablespaired2xK_<version>.jmo and
                                  # installs it into jamovi.app (macOS) using whichever R `Rscript` resolves to
-bash tools/install.sh docker    # same, into a running `jamovi` Docker container -- also runs the
-                                 # full testthat suite; the primary way to verify changes here
+bash tools/install.sh docker    # same, into a running jamovi >= 28.4 container, built
+                                 # with ../jamovi-src's compiler (nothing added to the image)
 bash tools/install.sh           # both, whichever are available
 ```
 
