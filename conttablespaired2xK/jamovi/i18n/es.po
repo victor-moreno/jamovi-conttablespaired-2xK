@@ -191,7 +191,7 @@ msgstr "Intervalo"
 #: contTablesPaired/results/odds.columns.title
 #: contTablesPaired/results/agree.columns.title
 msgid "Lower"
-msgstr "Más bajo"
+msgstr "Inferior"
 
 #: contTablesPaired/options/pcMarg.title
 msgid "Marginal"
