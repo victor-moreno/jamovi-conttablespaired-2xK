@@ -248,3 +248,9 @@ testthat::test_that('Stuart-Maxwell leaves out categories nobody moved in or out
     testthat::expect_equal(test[['value[sm]']], 9 + 3)
     testthat::expect_equal(test[['df[sm]']], 2)
 })
+
+testthat::test_that('the footnote on few discordant pairs gives their number', {
+
+    r <- paired(matrix(c(40, 3, 4, 35), 2), c('no', 'yes'), c('no', 'yes'))
+    testthat::expect_output(print(r$test), 'Few discordant pairs \\(7\\)')
+})
