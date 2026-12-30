@@ -310,3 +310,11 @@ msgstr "Kappa ponderado"
 #: contTablesPaired/options/kappaWeighted.title
 msgid "Weighted kappa (linear weights)"
 msgstr "Kappa ponderado (pesos lineales)"
+
+#: R/conttablespaired.b.R
+msgid "Rows and columns have no category in common: they are paired by position (first with first, and so on)"
+msgstr "Filas y columnas no tienen ninguna categoría en común: se emparejan por posición (la primera con la primera, etc.)"
+
+#: R/conttablespaired.b.R
+msgid "Pairs of categories without changes between them left out: {n}"
+msgstr "Pares de categorías sin cambios entre ellas, excluidos: {n}"

@@ -182,3 +182,69 @@ testthat::test_that('a non-square table degrades gracefully (no error, NaN + foo
     agree <- r$agree$asDF
     testthat::expect_true(is.nan(agree[['v[obs]']]))
 })
+
+paired <- function(mat, rowLevels, colLevels, ...) {
+    data <- data.frame(
+        before = factor(rep(rowLevels, times=length(colLevels)), rowLevels),
+        after = factor(rep(colLevels, each=length(rowLevels)), colLevels),
+        n = as.vector(mat))
+    conttablespaired2xK::contTablesPaired(
+        data=data, rows='before', cols='after', counts='n',
+        symmetry=TRUE, margHom=TRUE, agreement=TRUE, kappa=TRUE, ...)
+}
+
+testthat::test_that('categories are paired by name, whatever order they are in', {
+
+    mat <- matrix(c(40, 5, 20, 35), 2)
+    same <- paired(mat, c('no', 'yes'), c('no', 'yes'))
+    swapped <- paired(mat[, 2:1], c('no', 'yes'), c('yes', 'no'))
+    for (table in c('freqs', 'test', 'odds', 'agree'))
+        testthat::expect_equal(swapped[[table]]$asDF, same[[table]]$asDF)
+    testthat::expect_equal(same$test$asDF[['value[mcn]']], 9)
+})
+
+testthat::test_that('categories with other names are still paired by position, and it says so', {
+
+    mat <- matrix(c(40, 5, 20, 35), 2)
+    r <- paired(mat, c('no', 'yes'), c('neg', 'pos'))
+    testthat::expect_equal(r$test$asDF[['value[mcn]']], 9)
+    testthat::expect_output(print(r), 'paired by position')
+})
+
+testthat::test_that('a category seen on one occasion only keeps the table square', {
+
+    mat <- matrix(c(20, 2, 3, 5, 15, 9), 3)
+    r <- paired(mat, c('a', 'b', 'c'), c('a', 'b'))
+    full <- paired(cbind(mat, 0), c('a', 'b', 'c'), c('a', 'b', 'c'))
+    testthat::expect_equal(r$test$asDF, full$test$asDF)
+    testthat::expect_equal(r$agree$asDF, full$agree$asDF)
+    testthat::expect_equal(r$test$asDF[['value[bow]']], 9 / 7 + 3 + 9)
+    testthat::expect_equal(r$agree$asDF[['v[obs]']], 35 / 54)
+})
+
+testthat::test_that('Bowker leaves out pairs of categories without changes', {
+
+    mat <- matrix(c(20, 2, 0, 5, 15, 9, 0, 6, 18), 3)
+    test <- paired(mat, c('a', 'b', 'c'), c('a', 'b', 'c'))$test$asDF
+    testthat::expect_equal(test[['value[bow]']], 9 / 7 + 9 / 15)
+    testthat::expect_equal(test[['df[bow]']], 2)
+})
+
+testthat::test_that('Stuart-Maxwell leaves out categories nobody moved in or out of', {
+
+    # the third category unused, then used but without changes
+    for (n in c(0, 7)) {
+        mat <- rbind(cbind(matrix(c(40, 5, 20, 35), 2), 0), c(0, 0, n))
+        test <- paired(mat, c('a', 'b', 'c'), c('a', 'b', 'c'))$test$asDF
+        testthat::expect_equal(test[['value[sm]']], 9)
+        testthat::expect_equal(test[['df[sm]']], 1)
+    }
+
+    # changes only within two separate pairs: the sum of two McNemar tests
+    mat <- matrix(0, 4, 4)
+    mat[1:2, 1:2] <- c(40, 5, 20, 35)
+    mat[3:4, 3:4] <- c(10, 3, 9, 12)
+    test <- paired(mat, letters[1:4], letters[1:4])$test$asDF
+    testthat::expect_equal(test[['value[sm]']], 9 + 3)
+    testthat::expect_equal(test[['df[sm]']], 2)
+})

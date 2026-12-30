@@ -1,8 +1,8 @@
 Package: conttablespaired2xK
 Type: Package
 Title: Paired Samples Contingency Tables, with Odds Ratio and Agreement (RxR)
-Version: 0.1.0
-Date: 2026-08-22
+Version: 0.2.0
+Date: 2026-12-30
 Authors@R: c(person("Ravi", "Selker", role=c("aut", "cph")),
     person("Jonathon", "Love", role=c("aut", "cph"), email="jon@thon.cc"),
     person("Damian", "Dropmann", role=c("aut", "cph")),

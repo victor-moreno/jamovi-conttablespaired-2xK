@@ -20,7 +20,35 @@ contTablesPairedClass <- R6::R6Class(
             if ( ! is.null(countsName))
                 data[[countsName]]  <- jmvcore::toNumeric(data[[countsName]])
 
+            if ( ! is.null(rowVarName) && ! is.null(colVarName)) {
+                levels <- private$.commonLevels(
+                    base::levels(data[[rowVarName]]), base::levels(data[[colVarName]]))
+                if ( ! is.null(levels)) {
+                    data[[rowVarName]] <- factor(as.character(data[[rowVarName]]), levels)
+                    data[[colVarName]] <- factor(as.character(data[[colVarName]]), levels)
+                }
+            }
+
             data
+        },
+        .commonLevels = function(rowLevels, colLevels) {
+            # The categories of both variables, in one order. The tests pair
+            # them by position, so two variables with the same categories in
+            # another order gave wrong results, and a category seen on only one
+            # of the two occasions made the table not square.
+            # NULL when they share none (e.g. 'yes'/'no' vs 'si'/'no si'):
+            # only the position can pair those, see the note in .init()
+            if (length(intersect(rowLevels, colLevels)) == 0)
+                return(NULL)
+            if (all(colLevels %in% rowLevels))
+                return(rowLevels)
+            if (all(rowLevels %in% colLevels))
+                return(colLevels)
+            levels <- union(rowLevels, colLevels)
+            numbers <- suppressWarnings(as.numeric(levels))
+            if ( ! anyNA(numbers))
+                levels <- levels[order(numbers)]
+            levels
         },
         .init = function() {
 
@@ -138,6 +166,13 @@ contTablesPairedClass <- R6::R6Class(
 
             test <- self$results$get('test')
             test$addRow(rowKey=1, values=list())
+
+            if ( ! is.null(rowVarName) && ! is.null(colVarName)) {
+                rowLevels <- base::levels(data[[rowVarName]])
+                colLevels <- base::levels(data[[colVarName]])
+                if (length(rowLevels) == length(colLevels) && ! identical(rowLevels, colLevels))
+                    freqs$setNote('position', .('Rows and columns have no category in common: they are paired by position (first with first, and so on)'))
+            }
 
             odds <- self$results$get('odds')
             odds$addRow(rowKey=1, values=list())
@@ -282,6 +317,14 @@ contTablesPairedClass <- R6::R6Class(
             #### McNemar / Bowker (same statistic, routed by table shape) ####
 
             sym <- try(stats::mcnemar.test(result, correct=FALSE), silent=TRUE)
+            emptyPairs <- 0
+            if (isRxR && ! base::inherits(sym, 'try-error')) {
+                bowker <- private$.bowker(result)
+                sym$statistic <- bowker$statistic
+                sym$parameter <- bowker$df
+                sym$p.value <- bowker$p.value
+                emptyPairs <- bowker$empty
+            }
             wcor <- if (is2x2) try(stats::mcnemar.test(result, correct=TRUE), silent=TRUE) else NULL
 
             translateError <- function(err) {
@@ -380,6 +423,9 @@ contTablesPairedClass <- R6::R6Class(
 
             test$setRow(rowNo=1, values=values)
 
+            if (emptyPairs > 0 && ! is.na(sym$statistic))
+                test$addFootnote(rowNo=1, 'value[bow]', jmvcore::format(.('Pairs of categories without changes between them left out: {n}'), n=emptyPairs))
+
             if (base::inherits(sym, 'try-error')) {
                 error <- translateError(sym)
                 test$addFootnote(rowNo=1, 'value[mcn]', error)
@@ -400,7 +446,7 @@ contTablesPairedClass <- R6::R6Class(
             }
 
             if (is2x2 && (b + c) > 0 && (b + c) < 25 && self$options$chiSq && ! self$options$exactBinom) {
-                test$addFootnote(rowNo=1, 'p[mcn]', .('Few discordant pairs ({n}) — consider the exact test (binomial)', n=b + c))
+                test$addFootnote(rowNo=1, 'p[mcn]', jmvcore::format(.('Few discordant pairs ({n}) — consider the exact test (binomial)'), n=b + c))
             }
 
             #### Comparative Measures (2x2 only): odds ratio + diff. in proportions ####
@@ -603,29 +649,41 @@ contTablesPairedClass <- R6::R6Class(
 
             list(or=bb / cc, lower=exp(logOR - z * se), upper=exp(logOR + z * se), corrected=corrected)
         },
+        .bowker = function(mat) {
+            # As stats::mcnemar.test(), but a pair of categories nobody moved
+            # between (0/0) is left out, and its degree of freedom with it,
+            # instead of making the whole statistic NaN.
+
+            a <- mat[upper.tri(mat)]
+            b <- t(mat)[upper.tri(mat)]
+            used <- (a + b) > 0
+            df <- sum(used)
+            if (df == 0)
+                return(list(statistic=NaN, df=NaN, p.value=NaN, empty=length(used)))
+
+            statistic <- sum((a[used] - b[used])^2 / (a[used] + b[used]))
+            list(statistic=statistic, df=df, empty=sum( ! used),
+                 p.value=pchisq(statistic, df, lower.tail=FALSE))
+        },
         .stuartMaxwell = function(mat) {
             # Stuart-Maxwell test of marginal homogeneity: the RxR
             # generalization of the difference-in-proportions test.
-            # Drops the last category (marginal differences sum to zero, so
-            # only k-1 are independent); statistic = d' S^-1 d, df = k-1.
+            # statistic = d' S^- d, df = rank of S. The marginal differences sum
+            # to zero, so the rank is k-1, or less when nobody moved in or out
+            # of some category (which adds nothing to d).
 
-            k <- nrow(mat)
-            r <- rowSums(mat)
-            c <- colSums(mat)
-            d <- (r - c)[1:(k - 1)]
+            d <- rowSums(mat) - colSums(mat)
+            S <- diag(rowSums(mat) + colSums(mat)) - mat - t(mat)
 
-            S <- matrix(0, k - 1, k - 1)
-            for (i in seq_len(k - 1)) {
-                S[i, i] <- r[i] + c[i] - 2 * mat[i, i]
-                for (j in seq_len(k - 1)) {
-                    if (i != j)
-                        S[i, j] <- -(mat[i, j] + mat[j, i])
-                }
-            }
+            decomp <- qr(S)
+            df <- decomp$rank
+            if (df == 0)
+                return(list(statistic=NaN, df=NaN, p.value=NaN))
 
-            statistic <- as.numeric(t(d) %*% solve(S) %*% d)
-            df <- k - 1
-            p.value <- 1 - pchisq(statistic, df)
+            solution <- qr.coef(decomp, d)
+            solution[is.na(solution)] <- 0
+            statistic <- sum(d * solution)
+            p.value <- pchisq(statistic, df, lower.tail=FALSE)
 
             list(statistic=statistic, df=df, p.value=p.value)
         },

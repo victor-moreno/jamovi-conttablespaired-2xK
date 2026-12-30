@@ -26,6 +26,21 @@ categories, measured on two occasions). The **second** level is the "effect" cat
 0/1 convention used in `conttables2xK`. Letting `b`/`c` be the discordant-cell counts moving
 reference→effect / effect→reference: odds ratio = `b/c`, difference in proportions = `(b-c)/N`.
 
+## How categories are paired
+
+Rows and columns are matched **by category name**. The order of the levels may differ between the
+two variables (the rows' order is used), and a category seen on only one of the two occasions is
+added to the other with zero counts, so the table stays square. If the two variables have no
+category name in common they are paired by position, and a note under the table says so.
+
+Bowker's test leaves out the pairs of categories nobody moved between (with a footnote), and
+Stuart-Maxwell the categories nobody moved in or out of; their degrees of freedom are reduced
+accordingly.
+
+> **Versions before 0.2.0** always paired by position: with the same categories in a different
+> order in each variable, the tests, odds ratio and agreement were wrong. Check the frequency table
+> of earlier results: rows and columns should list the categories in the same order.
+
 ## Installation
 
 Prebuilt `.jmo` files are attached to the [Releases](../../releases) page — four per version,
